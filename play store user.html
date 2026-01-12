@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechDroid App Store</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        .header {
+            background-color: #007bff;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            cursor: pointer; /* To go back to home from app details */
+        }
+        .header-logo {
+            height: 40px;
+            width: 40px;
+            border-radius: 8px;
+            margin-right: 10px;
+            object-fit: contain;
+            background-color: #fff; /* Ensure visibility for transparent logos */
+            padding: 2px;
+        }
+        .header-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin: 0;
+        }
+        .donate-button {
+            background-color: #28a745;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+        }
+        .donate-button:hover {
+            background-color: #218838;
+        }
+        .main-content {
+            padding: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+            align-items: center;
+        }
+        .search-bar {
+            flex-grow: 1;
+            min-width: 200px;
+        }
+        .search-bar input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ced4da;
+            border-radius: 25px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .search-bar input:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+            outline: none;
+        }
+        .category-filter select {
+            padding: 12px 15px;
+            border: 1px solid #ced4da;
+            border-radius: 25px;
+            font-size: 1rem;
+            background-color: #fff;
+            cursor: pointer;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007bff%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-6.5%200-12.3%203.2-16.1%208.1-3.9%204.9-4.8%2011.8-2.5%2017.7l128%20153.6c3.5%204.2%208.8%206.4%2014.2%206.4s10.7-2.2%2014.2-6.4l128-153.6c2.3-5.9%201.4-12.8-2.5-17.7z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            background-size: 1em;
+            padding-right: 35px; /* space for the custom arrow */
+        }
+        .category-filter select:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+            outline: none;
+        }
+        .app-list {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+        .app-item {
+            background-color: #ffffff;
+            border-radius: 15px;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+        .app-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+        .app-item-logo {
+            width: 65px;
+            height: 65px;
+            border-radius: 15px;
+            margin-right: 15px;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1px solid #eee;
+        }
+        .app-item-details {
+            flex-grow: 1;
+        }
+        .app-item-details h4 {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: #222;
+        }
+        .app-item-details p {
+            margin: 3px 0 0 0;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .download-button {
+            background-color: #007bff;
+            color: white;
+            padding: 9px 18px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+            flex-shrink: 0;
+            margin-left: 15px;
+        }
+        .download-button:hover {
+            background-color: #0056b3;
+        }
+
+        /* App Details Page */
+        #app-details-page {
+            display: none; /* Hidden by default */
+            background-color: #ffffff;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+            margin-top: 20px;
+        }
+        .app-details-header {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 25px;
+        }
+        .app-details-header img {
+            width: 100px;
+            height: 100px;
+            border-radius: 22px;
+            margin-right: 20px;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1px solid #eee;
+        }
+        .app-details-info h2 {
+            margin: 0 0 5px 0;
+            font-size: 1.8rem;
+            color: #1a1a1a;
+            line-height: 1.2;
+        }
+        .app-details-info p {
+            margin: 0;
+            font-size: 1.1rem;
+            color: #666;
+        }
+        .app-details-description {
+            margin-bottom: 25px;
+            font-size: 1rem;
+            color: #444;
+        }
+        .app-details-permissions, .app-details-rating-section {
+            margin-bottom: 25px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+        .app-details-permissions h3, .app-details-rating-section h3 {
+            font-size: 1.3rem;
+            color: #222;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .app-details-permissions ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .app-details-permissions ul li {
+            background-color: #f9f9f9;
+            border: 1px solid #e9e9e9;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            color: #555;
+        }
+        .app-details-screenshots {
+            margin-bottom: 25px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+        .app-details-screenshots h3 {
+            font-size: 1.3rem;
+            color: #222;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .screenshots-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 15px;
+            padding-bottom: 10px; /* For scrollbar space */
+            scrollbar-width: thin;
+            scrollbar-color: #007bff #f0f2f5;
+        }
+        .screenshots-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        .screenshots-container::-webkit-scrollbar-track {
+            background: #f0f2f5;
+            border-radius: 10px;
+        }
+        .screenshots-container::-webkit-scrollbar-thumb {
+            background-color: #007bff;
+            border-radius: 10px;
+            border: 2px solid #f0f2f5;
+        }
+        .screenshots-container img {
+            width: auto;
+            height: 250px; /* Fixed height for screenshots */
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            object-fit: cover;
+            flex-shrink: 0; /* Prevent images from shrinking */
+        }
+        .rating-stars {
+            font-size: 1.8rem;
+            color: #ffc107; /* Gold color for stars */
+            cursor: pointer;
+            user-select: none;
+        }
+        .rating-stars span {
+            margin-right: 2px;
+        }
+        .rating-summary {
+            font-size: 1rem;
+            color: #555;
+            margin-top: 10px;
+        }
+        .rating-summary span {
+            font-weight: 600;
+            color: #222;
+        }
+        .rating-message {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #007bff;
+        }
+
+        .back-button {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.8rem;
+            margin-right: 10px;
+            cursor: pointer;
+            padding: 0;
+            display: none; /* Hidden by default, shown on detail page */
+        }
+        .back-button:focus {
+            outline: none;
+        }
+
+        .firebase-config-warning {
+            background-color: #fff3cd;
+            border-left: 5px solid #ffc107;
+            padding: 15px;
+            margin: 20px auto;
+            max-width: 900px;
+            border-radius: 5px;
+            color: #856404;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        .firebase-config-warning p {
+            margin: 0;
+        }
+
+
+        /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            .header {
+                padding: 10px 15px;
+            }
+            .header-logo {
+                height: 35px;
+                width: 35px;
+            }
+            .header-title {
+                font-size: 1.4rem;
+            }
+            .donate-button {
+                padding: 6px 12px;
+                font-size: 0.85rem;
+            }
+            .main-content {
+                padding: 15px;
+            }
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .search-bar, .category-filter {
+                width: 100%;
+            }
+            .app-item {
+                flex-direction: column;
+                align-items: flex-start;
+                text-align: left;
+            }
+            .app-item-logo {
+                margin-bottom: 10px;
+                margin-right: 0;
+            }
+            .download-button {
+                width: 100%;
+                margin-left: 0;
+                margin-top: 15px;
+            }
+            .app-details-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .app-details-header img {
+                margin-bottom: 15px;
+                margin-right: 0;
+            }
+            .app-details-info h2 {
+                font-size: 1.5rem;
+            }
+            .app-details-info p {
+                font-size: 1rem;
+            }
+            .app-details-screenshots img {
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-left" onclick="showHomePage()">
+            <button class="back-button" id="back-button">&#8592;</button>
+            <img id="store-logo" src="https://via.placeholder.com/40" alt="Store Logo" class="header-logo">
+            <h1 id="store-name" class="header-title">TechDroid</h1>
+        </div>
+        <button id="donate-btn" class="donate-button" style="display: none;">Donate</button>
+    </div>
+
+    <div class="firebase-config-warning">
+        <p><strong>Heads Up!</strong> To make this work, you need to replace `YOUR_FIREBASE_CONFIG` below with your actual Firebase project configuration.</p>
+    </div>
+
+    <div class="main-content" id="home-page">
+        <div class="controls">
+            <div class="search-bar">
+                <input type="text" id="search-input" placeholder="Search apps by title..." onkeyup="filterApps()">
+            </div>
+            <div class="category-filter">
+                <select id="category-select" onchange="filterApps()">
+                    <option value="All">All Categories</option>
+                    <option value="App">Apps</option>
+                    <option value="Game">Games</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="app-list" class="app-list">
+            <!-- App items will be loaded here -->
+            <p style="text-align: center; color: #777; grid-column: 1 / -1;">Loading apps...</p>
+        </div>
+    </div>
+
+    <div class="main-content" id="app-details-page">
+        <div class="app-details-header">
+            <img id="detail-app-logo" src="" alt="App Logo">
+            <div class="app-details-info">
+                <h2 id="detail-app-title"></h2>
+                <p id="detail-app-subtitle"></p>
+                <div class="rating-summary">
+                    Average Rating: <span id="detail-average-rating"></span> (<span id="detail-rating-count"></span> reviews)
+                </div>
+            </div>
+        </div>
+
+        <button id="detail-download-button" class="download-button" style="width: auto; margin: 0 0 25px 0;">Download</button>
+
+        <p class="app-details-description" id="detail-app-description"></p>
+
+        <div class="app-details-rating-section">
+            <h3>Rate this App</h3>
+            <div class="rating-stars" id="star-rating">
+                <span data-value="1">&#9733;</span><span data-value="2">&#9733;</span><span data-value="3">&#9733;</span><span data-value="4">&#9733;</span><span data-value="5">&#9733;</span>
+            </div>
+            <div class="rating-message" id="rating-message"></div>
+        </div>
+
+        <div class="app-details-screenshots">
+            <h3>Screenshots</h3>
+            <div id="detail-app-screenshots" class="screenshots-container">
+                <!-- Screenshots will be loaded here -->
+            </div>
+        </div>
+
+        <div class="app-details-permissions">
+            <h3>Permissions</h3>
+            <ul id="detail-app-permissions">
+                <!-- Permissions will be loaded here -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+  apiKey: "AIzaSyD2nHfKbHxFvhhOroi14LZTLY2qmdQbcXQ",
+  authDomain: "tiger-25aac.firebaseapp.com",
+  databaseURL: "https://tiger-25aac-default-rtdb.firebaseio.com",
+  projectId: "tiger-25aac",
+  storageBucket: "tiger-25aac.firebasestorage.app",
+  messagingSenderId: "94404460282",
+  appId: "1:94404460282:web:0027fb4757a6657e0f9343"
+};
+
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let allApps = []; // Cache for all apps
+        let currentAppId = null; // To keep track of the currently viewed app for rating
+
+        // --- Header and Store Settings ---
+        function loadStoreSettings() {
+            database.ref('settings/store').on('value', snapshot => {
+                const settings = snapshot.val();
+                if (settings) {
+                    document.getElementById('store-name').textContent = settings.name || 'TechDroid';
+                    const logo = document.getElementById('store-logo');
+                    logo.src = settings.logoUrl || 'https://via.placeholder.com/40';
+                    logo.style.display = 'inline-block';
+                }
+            });
+
+            database.ref('settings/upi').on('value', snapshot => {
+                const upi = snapshot.val();
+                const donateBtn = document.getElementById('donate-btn');
+                if (upi && upi.id) {
+                    donateBtn.style.display = 'inline-block';
+                    donateBtn.onclick = () => window.open(`upi://pay?pa=${upi.id}&pn=TechDroidUser&cu=INR`, '_blank');
+                } else {
+                    donateBtn.style.display = 'none';
+                }
+            });
+        }
+
+        // --- App Listing and Filtering ---
+        function loadApps() {
+            database.ref('apps').on('value', snapshot => {
+                const apps = snapshot.val();
+                const appListDiv = document.getElementById('app-list');
+                appListDiv.innerHTML = '';
+                allApps = [];
+
+                if (apps) {
+                    Object.keys(apps).forEach(key => {
+                        allApps.push({ id: key, ...apps[key] });
+                    });
+                    allApps.sort((a, b) => b.createdAt - a.createdAt); // Sort by newest first
+                    filterApps(); // Display filtered apps
+                } else {
+                    appListDiv.innerHTML = '<p style="text-align: center; color: #777; grid-column: 1 / -1;">No apps available yet.</p>';
+                }
+            }, error => {
+                console.error("Error loading apps:", error);
+                document.getElementById('app-list').innerHTML = '<p style="text-align: center; color: #dc3545; grid-column: 1 / -1;">Error loading apps. Please try again later.</p>';
+            });
+        }
+
+        function filterApps() {
+            const searchInput = document.getElementById('search-input').value.toLowerCase();
+            const categorySelect = document.getElementById('category-select').value;
+            const appListDiv = document.getElementById('app-list');
+            appListDiv.innerHTML = '';
+
+            const filteredApps = allApps.filter(app => {
+                const matchesSearch = app.title.toLowerCase().includes(searchInput);
+                const matchesCategory = (categorySelect === 'All' || app.category === categorySelect);
+                return matchesSearch && matchesCategory;
+            });
+
+            if (filteredApps.length > 0) {
+                filteredApps.forEach(app => {
+                    const appItem = document.createElement('div');
+                    appItem.className = 'app-item';
+                    appItem.onclick = () => showAppDetails(app.id);
+                    appItem.innerHTML = `
+                        <img src="${app.logo}" alt="${app.title} Logo" class="app-item-logo">
+                        <div class="app-item-details">
+                            <h4>${app.title}</h4>
+                            <p>${app.subtitle}</p>
+                        </div>
+                        <button class="download-button" onclick="event.stopPropagation(); window.open('${app.downloadLink}', '_blank');">Download</button>
+                    `;
+                    appListDiv.appendChild(appItem);
+                });
+            } else {
+                appListDiv.innerHTML = '<p style="text-align: center; color: #777; grid-column: 1 / -1;">No apps found matching your criteria.</p>';
+            }
+        }
+
+        // --- App Details Page ---
+        function showAppDetails(appId) {
+            currentAppId = appId;
+            document.getElementById('home-page').style.display = 'none';
+            document.getElementById('app-details-page').style.display = 'block';
+            document.getElementById('back-button').style.display = 'inline-block';
+
+            const app = allApps.find(a => a.id === appId);
+            if (app) {
+                document.getElementById('detail-app-logo').src = app.logo;
+                document.getElementById('detail-app-title').textContent = app.title;
+                document.getElementById('detail-app-subtitle').textContent = app.subtitle;
+                document.getElementById('detail-app-description').textContent = app.description;
+                document.getElementById('detail-download-button').onclick = () => window.open(app.downloadLink, '_blank');
+
+                // Permissions
+                const permissionsList = document.getElementById('detail-app-permissions');
+                permissionsList.innerHTML = '';
+                if (app.permissions) {
+                    app.permissions.split(',').map(p => p.trim()).filter(p => p).forEach(perm => {
+                        const li = document.createElement('li');
+                        li.textContent = perm;
+                        permissionsList.appendChild(li);
+                    });
+                } else {
+                    const li = document.createElement('li');
+                    li.textContent = 'No specific permissions listed.';
+                    permissionsList.appendChild(li);
+                }
+
+                // Screenshots
+                const screenshotsContainer = document.getElementById('detail-app-screenshots');
+                screenshotsContainer.innerHTML = '';
+                if (app.screenshots && app.screenshots.length > 0) {
+                    app.screenshots.forEach(url => {
+                        const img = document.createElement('img');
+                        img.src = url;
+                        img.alt = `${app.title} Screenshot`;
+                        screenshotsContainer.appendChild(img);
+                    });
+                } else {
+                    screenshotsContainer.innerHTML = '<p style="color: #777;">No screenshots available.</p>';
+                }
+
+                renderStarRating(app.averageRating);
+                updateRatingSummary(app.averageRating, app.ratingCount);
+            }
+        }
+
+        function showHomePage() {
+            document.getElementById('home-page').style.display = 'block';
+            document.getElementById('app-details-page').style.display = 'none';
+            document.getElementById('back-button').style.display = 'none';
+            currentAppId = null;
+            document.getElementById('rating-message').textContent = ''; // Clear rating message
+        }
+
+        // --- Rating System ---
+        const starRatingDiv = document.getElementById('star-rating');
+        starRatingDiv.addEventListener('click', (event) => {
+            if (event.target.tagName === 'SPAN' && currentAppId) {
+                const rating = parseInt(event.target.dataset.value);
+                submitRating(currentAppId, rating);
+            }
+        });
+
+        function renderStarRating(averageRating) {
+            const stars = starRatingDiv.querySelectorAll('span');
+            stars.forEach((star, index) => {
+                if (index < Math.round(averageRating)) {
+                    star.style.color = '#ffc107'; // Filled star
+                } else {
+                    star.style.color = '#e4e5e9'; // Empty star
+                }
+            });
+        }
+
+        function updateRatingSummary(averageRating, ratingCount) {
+            document.getElementById('detail-average-rating').textContent = averageRating.toFixed(1);
+            document.getElementById('detail-rating-count').textContent = ratingCount;
+        }
+
+        function submitRating(appId, newRating) {
+            const appRef = database.ref(`apps/${appId}`);
+            appRef.transaction((app) => {
+                if (app) {
+                    const currentSum = (app.averageRating || 0) * (app.ratingCount || 0);
+                    const newCount = (app.ratingCount || 0) + 1;
+                    const newAverage = (currentSum + newRating) / newCount;
+
+                    app.averageRating = newAverage;
+                    app.ratingCount = newCount;
+                }
+                return app;
+            }).then(() => {
+                document.getElementById('rating-message').textContent = 'Thank you for your rating!';
+                setTimeout(() => document.getElementById('rating-message').textContent = '', 3000);
+                // Refresh local app data and UI
+                const updatedApp = allApps.find(a => a.id === appId);
+                if (updatedApp) {
+                    // Fetch the updated app from firebase to ensure accuracy
+                    database.ref(`apps/${appId}`).once('value', snapshot => {
+                        const latestApp = snapshot.val();
+                        if(latestApp) {
+                            Object.assign(updatedApp, latestApp);
+                            renderStarRating(updatedApp.averageRating);
+                            updateRatingSummary(updatedApp.averageRating, updatedApp.ratingCount);
+                        }
+                    });
+                }
+            }).catch(error => {
+                document.getElementById('rating-message').textContent = `Error submitting rating: ${error.message}`;
+                document.getElementById('rating-message').style.color = '#dc3545';
+                console.error("Rating Error:", error);
+            });
+        }
+
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStoreSettings();
+            loadApps();
+        });
+    </script>
+</body>
+</html>
